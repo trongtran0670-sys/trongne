@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IELTS Writing Assistant - Hệ thống Phân tích & Lập luận Chuyên sâu</title>
+    <style>
+        :root {
+            --primary-color: #1a73e8;
+            --primary-hover: #1557b0;
+            --bg-color: #f8f9fa;
+            --card-bg: #ffffff;
+            --text-color: #202124;
+            --border-color: #dadce0;
+            --success-color: #1e7e34;
+            --accent-color: #f2994a;
+            --sidebar-width: 300px;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Nút mở Sidebar cố định ở góc trái trên cùng */
+        .toggle-sidebar-btn {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 1000;
+            background-color: #ffffff;
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 10px 14px;
+            font-size: 16px;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .toggle-sidebar-btn:hover {
+            background-color: #f1f3f4;
+        }
+
+        /* Sidebar lưu trữ lịch sử có hỗ trợ đóng/mở và tràn lên trên thiết bị di động */
+        .sidebar {
+            width: var(--sidebar-width);
+            background-color: #ffffff;
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 999;
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.05);
+        }
+
+        /* Khi sidebar được kích hoạt class active */
+        .sidebar.active {
+            transform: translateX(0);
+        }
+
+        .sidebar-header {
+            padding: 65px 15px 15px 15px; /* Để chừa không gian tránh đè lên nút toggle */
+            border-bottom: 1px solid var(--border-color);
+            font-weight: bold;
+            font-size: 14px;
+            color: var(--text-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .new-btn {
+            background-color: #e8f0fe;
+            border: 1px solid var(--primary-color);
+            color: var(--primary-color);
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .new-btn:hover {
+            background-color: #d2e3fc;
+        }
+
+        .history-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .history-item {
+            padding: 12px;
+            margin-bottom: 8px;
+            background-color: var(--bg-color);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            border: 1px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .history-item:hover {
+            border-color: var(--primary-color);
+            background-color: #e8f0fe;
+        }
+
+        .history-item.active {
+            background-color: #e8f0fe;
+            border-color: var(--primary-color);
+            font-weight: bold;
+        }
+
+        /* Khung chính Workspace - dịch chuyển thụt lề khi ở chế độ PC lớn */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            overflow-y: auto;
+            width: 100%;
+            transition: padding-left 0.3s ease;
+            padding-left: 0; /* Mặc định ẩn trên Mobile */
+        }
+
+        /* Thanh cấu hình API và Chế độ học */
+        .config-bar {
+            background-color: #fff;
+            padding: 12px 20px 12px 75px; /* Chừa khoảng trống bên trái cho nút mở menu */
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .input-inline {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+            min-width: 240px;
+        }
+
+        .input-inline label {
+            white-space: nowrap;
+            margin: 0;
+        }
+
+        input[type="password"], select {
+            padding: 8px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 14px;
+            background-color: #fff;
+            outline: none;
+            width: 100%;
+        }
+
+        .workspace {
+            padding: 20px;
+            max-width: 900px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        h3 {
+            margin-top: 0;
+            margin-bottom: 15px;
+            color: #1f2937;
+            border-bottom: 2px solid #f3f4f6;
+            padding-bottom: 10px;
+            font-size: 15px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 13px;
+            color: #4b5563;
+        }
+
+        textarea {
+            width: 100%;
+            height: 120px;
+            padding: 10px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            resize: vertical;
+            font-size: 14px;
+            box-sizing: border-box;
+            font-family: inherit;
+            margin-bottom: 15px;
+            line-height: 1.5;
+            outline: none;
+        }
+
+        textarea:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(26,115,232,0.1);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: 6px;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%; /* Đảm bảo nút co giãn tốt trên điện thoại */
+        }
+
+        @media (min-width: 576px) {
+            button {
+                width: auto; /* Trở lại tự động kích thước trên thiết bị lớn hơn */
+            }
+        }
+
+        .btn-primary { background-color: var(--primary-color); color: white; }
+        .btn-primary:hover { background-color: var(--primary-hover); }
+
+        .btn-secondary {
+            background-color: #ffffff;
+            color: #374151;
+            border: 1px solid var(--border-color);
+        }
+        .btn-secondary:hover { 
+            background-color: #f9fafb;
+            border-color: #9ca3af;
+        }
+
+        button:disabled {
+            background-color: #e5e7eb;
+            color: #9ca3af;
+            cursor: not-allowed;
+            border: none;
+        }
+
+        /* Vùng phản hồi kết quả */
+        .output-zone {
+            background-color: #fafafa;
+            border-left: 4px solid var(--primary-color);
+            padding: 15px;
+            border-radius: 4px;
+            min-height: 40px;
+            margin-top: 15px;
+            white-space: pre-wrap;
+            line-height: 1.6;
+            font-size: 14px;
+            color: #333333;
+            border-top: 1px solid #f0f0f0;
+            border-right: 1px solid #f0f0f0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .loading {
+            font-style: italic;
+            color: #6b7280;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .accent-border {
+            border-left-color: var(--accent-color);
+        }
+
+        /* Lớp phủ mờ nền khi bật lịch sử trên điện thoại */
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0,0,0,0.4);
+            z-index: 998;
+        }
+        .sidebar-overlay.active {
+            display: block;
+        }
+
+        /* MÀN HÌNH MÁY TÍNH (Từ 1024px trở lên): Cố định hiển thị Sidebar rộng rãi */
+        @media (min-width: 1024px) {
+            .sidebar {
+                transform: translateX(0);
+            }
+            .main-content {
+                padding-left: var(--sidebar-width);
+            }
+            .toggle-sidebar-btn {
+                display: none; /* Không cần nút ẩn hiện trên máy tính màn hình lớn */
+            }
+            .config-bar {
+                padding-left: 20px;
+            }
+            .sidebar-header {
+                padding-top: 20px;
+            }
+            .sidebar-overlay.active {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <button class="toggle-sidebar-btn" onclick="toggleSidebar()" title="Đóng/Mở lịch sử">☰ Lịch sử</button>
+    
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+    <div class="sidebar" id="sidebarMenu">
+        <div class="sidebar-header">
+            <span>Lịch sử hội thoại</span>
+            <button class="new-btn" onclick="createNewSession()">Phiên mới +</button>
+        </div>
+        <div class="history-list" id="historyList"></div>
+    </div>
+
+    <div class="main-content">
+        <div class="config-bar">
+            <div class="input-inline">
+                <label for="apiKey">Gemini API Key:</label>
+                <input type="password" id="apiKey" placeholder="Nhập AI Studio Key (Gemini 2.5)...">
+            </div>
+            <div class="input-inline">
+                <label for="writingType">Chế độ kiểm thử:</label>
+                <select id="writingType" onchange="toggleMode()">
+                    <option value="essay">Nghị luận chuyên nghiệp (Academic Essay / Task 2)</option>
+                    <option value="letter">Thư từ, Văn bản đời sống (General Task 1 / Email)</option>
+                    <option value="chart">Phân tích mô tả biểu đồ đồ thị (Academic Task 1)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="workspace">
+            <div class="card">
+                <h3>Khảo sát dữ liệu đầu vào</h3>
+                <label for="topicInput">Yêu cầu nhập đề bài gốc (Topic Prompt):</label>
+                <textarea id="topicInput" placeholder="Vui lòng cấu trúc hoặc dán đề bài IELTS Writing của bạn tại đây để làm căn cứ thiết lập hệ thống..."></textarea>
+                
+                <button id="suggestBtn" class="btn-secondary" onclick="executeAIProcess('suggest_path')">💡 Tôi muốn tìm gợi ý phát triển ý tưởng</button>
+                <div id="suggestOutput" class="output-zone accent-border" style="display:none;"></div>
+            </div>
+
+            <div class="card">
+                <h3>Đánh giá mô hình lập luận cá nhân</h3>
+                <label for="userIdeas">Nhập phác thảo ý tưởng sơ bộ của bạn (Dàn ý cá nhân):</label>
+                <textarea id="userIdeas" placeholder="Điền các từ khóa chính, luận điểm hoặc hướng triển khai mà bạn nghĩ ra trong đầu..."></textarea>
+                
+                <div class="btn-group">
+                    <button id="evaluateBtn" class="btn-primary" onclick="executeAIProcess('evaluate_ideas')">🔍 Đánh giá ý tưởng & Bố cục cấu trúc</button>
+                </div>
+                <div id="evaluateOutput" class="output-zone" style="display:none;"></div>
+            </div>
+        </div>
+    </div>
+
+<script type="module">
+    import { GoogleGenAI } from 'https://esm.run/@google/genai';
+
+    let sessions = JSON.parse(localStorage.getItem('gemini_writing_vault')) || [];
+    let currentSessionId = null;
+
+    window.onload = function() {
+        const savedKey = localStorage.getItem('gemini_user_api_key');
+        if (savedKey) {
+            document.getElementById('apiKey').value = savedKey;
+        }
+
+        renderHistory();
+        if(sessions.length > 0) {
+            loadSession(sessions[0].id);
+        } else {
+            createNewSession();
+        }
+    };
+
+    // Hàm đóng mở thanh điều hướng Sidebar
+    window.toggleSidebar = function() {
+        const sidebar = document.getElementById('sidebarMenu');
+        const overlay = document.getElementById('sidebarOverlay');
+        sidebar.classList.toggle('active');
+        overlay.classList.toggle('active');
+    };
+
+    window.toggleMode = function() {
+        const type = document.getElementById('writingType').value;
+        const topicBox = document.getElementById('topicInput');
+        const ideaBox = document.getElementById('userIdeas');
+
+        if(type === 'chart') {
+            topicBox.placeholder = "Ví dụ đề biểu đồ: The bar chart shows the energy consumption in variation from 2000 to 2015...";
+            ideaBox.placeholder = "Điền cách gom cụm số liệu của bạn: Đoạn 1 viết về năm đầu, Đoạn 2 so sánh xu hướng tăng giảm...";
+        } else if(type === 'letter') {
+            topicBox.placeholder = "Ví dụ đề thư: Write a letter to your friend inviting them to a housewarming party...";
+            ideaBox.placeholder = "Điền hướng giải quyết các điểm cốt lõi: Lý do chuyển nhà, thời gian tổ chức, hoạt động trong bữa tiệc...";
+        } else {
+            topicBox.placeholder = "Ví dụ đề luận: Some people believe that university education should be free for everyone. To what extent do you agree?";
+            ideaBox.placeholder = "Điền hướng lập luận: Đồng ý một phần vì giảm gánh nặng tài chính nhưng gây áp lực lên ngân sách quốc gia...";
+        }
+    };
+
+    window.createNewSession = function() {
+        currentSessionId = Date.now();
+        document.getElementById('topicInput').value = '';
+        document.getElementById('userIdeas').value = '';
+        document.getElementById('suggestOutput').style.display = 'none';
+        document.getElementById('evaluateOutput').style.display = 'none';
+        const items = document.querySelectorAll('.history-item');
+        items.forEach(i => i.classList.remove('active'));
+        
+        // Tự động đóng menu sau khi bấm tạo mới trên thiết bị di động
+        if (window.innerWidth < 1024) {
+            document.getElementById('sidebarMenu').classList.remove('active');
+            document.getElementById('sidebarOverlay').classList.remove('active');
+        }
+    };
+
+    function renderHistory() {
+        const container = document.getElementById('historyList');
+        container.innerHTML = '';
+        sessions.forEach(s => {
+            const item = document.createElement('div');
+            item.className = 'history-item';
+            if(s.id === currentSessionId) item.classList.add('active');
+            item.innerText = s.topic ? s.topic.substring(0, 35) + "..." : "Phiên thảo luận trống...";
+            item.onclick = () => {
+                loadSession(s.id);
+                // Tự động đóng menu sau khi chọn phần tử trên thiết bị di động
+                if (window.innerWidth < 1024) {
+                    document.getElementById('sidebarMenu').classList.remove('active');
+                    document.getElementById('sidebarOverlay').classList.remove('active');
+                }
+            };
+            container.appendChild(item);
+        });
+    }
+
+    function loadSession(id) {
+        currentSessionId = id;
+        const session = sessions.find(s => s.id === id);
+        if(session) {
+            document.getElementById('writingType').value = session.type || 'essay';
+            document.getElementById('topicInput').value = session.topic || '';
+            document.getElementById('userIdeas').value = session.userIdeas || '';
+            
+            const sOut = document.getElementById('suggestOutput');
+            if(session.suggestResult) {
+                sOut.style.display = 'block';
+                sOut.innerHTML = sanitizeMarkdown(session.suggestResult);
+            } else {
+                sOut.style.display = 'none';
+            }
+
+            const eOut = document.getElementById('evaluateOutput');
+            if(session.evaluateResult) {
+                eOut.style.display = 'block';
+                eOut.innerHTML = sanitizeMarkdown(session.evaluateResult);
+            } else {
+                eOut.style.display = 'none';
+            }
+            
+            renderHistory();
+            toggleMode();
+        }
+    }
+
+    function saveSession(topic, userIdeas, suggestResult, evaluateResult) {
+        const type = document.getElementById('writingType').value;
+        const index = sessions.findIndex(s => s.id === currentSessionId);
+        
+        const existing = index >= 0 ? sessions[index] : {};
+
+        const updatedData = {
+            id: currentSessionId,
+            type: type,
+            topic: topic !== null ? topic : (existing.topic || ''),
+            userIdeas: userIdeas !== null ? userIdeas : (existing.userIdeas || ''),
+            suggestResult: suggestResult !== null ? suggestResult : (existing.suggestResult || ''),
+            evaluateResult: evaluateResult !== null ? evaluateResult : (existing.evaluateResult || '')
+        };
+
+        if(index >= 0) {
+            sessions[index] = updatedData;
+        } else {
+            sessions.unshift(updatedData);
+        }
+        localStorage.setItem('gemini_writing_vault', JSON.stringify(sessions));
+        renderHistory();
+    }
+
+    function sanitizeMarkdown(text) {
+        let clean = text;
+        clean = clean.replace(/[#`]/g, ''); 
+        clean = clean.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
+        clean = clean.replace(/^- (.*)$/gim, '• $1');
+        return clean;
+    }
+
+    async function executeAIProcess(action) {
+        const apiKey = document.getElementById('apiKey').value.trim();
+        const type = document.getElementById('writingType').value;
+        const topic = document.getElementById('topicInput').value.trim();
+        const userIdeas = document.getElementById('userIdeas').value.trim();
+
+        if (!apiKey) return alert('Vui lòng nhập Gemini API Key ở thanh cấu hình phía trên để kích hoạt hệ thống!');
+        if (!topic) return alert('Hệ thống yêu cầu nhập dữ liệu ĐỀ BÀI trước khi xử lý!');
+        if (action === 'evaluate_ideas' && !userIdeas) return alert('Vui lòng cung cấp dàn ý thô của bạn tại Bước 2!');
+
+        localStorage.setItem('gemini_user_api_key', apiKey);
+
+        let targetZone = action === 'suggest_path' ? document.getElementById('suggestOutput') : document.getElementById('evaluateOutput');
+        let targetBtn = action === 'suggest_path' ? document.getElementById('suggestBtn') : document.getElementById('evaluateBtn');
+
+        targetZone.style.display = 'block';
+        targetZone.innerHTML = '<div class="loading">Đang truyền dữ liệu lên máy chủ Gemini AI để xử lý cấu trúc lập luận...</div>';
+        targetBtn.disabled = true;
+
+        const systemCore = `Bạn là Trợ lý phân tích cấu trúc IELTS Writing độc lập tích hợp mô hình Gemini 2.5.
+Nhiệm vụ tối thượng: Đánh giá, chấm điểm tư duy logic và bố cục bài viết dựa TRÊN DUY NHẤT các mô hình quy định sau đây. 
+Tuyệt đối KHÔNG sử dụng các ký hiệu định dạng thô của markdown như dấu băm # hay dấu gạch ngược. Hãy xuất ra văn bản được xuống dòng rõ ràng. Có thể dùng định dạng in đậm bằng dấu sao dạng **văn bản** để nhấn mạnh từ khóa.
+Nghiêm cấm cung cấp bài văn mẫu hoặc đoạn văn mẫu hoàn chỉnh dưới mọi hình thức. Chỉ cung cấp từ vựng, định hướng phát triển ý và nhận xét mô hình.
+
+HỆ THỐNG MÔ HÌNH QUY ĐỊNH:
+1. Cấu trúc đánh giá đoạn văn:
+- TBER (Thesis statement, Bridge sentence, Example, Restatement)
+- What -> how like -> so what -> like what
+- P.E.E.L (Point, Explain, Example, Link)
+
+2. Cấu trúc lên dàn ý:
+- K.I.P.O (Key words, Ideas, Point, Outline)
+
+3. Các phép lập luận trong một đoạn văn (BẮT BUỘC sử dụng đúng định nghĩa cốt lõi sau để hướng dẫn phân tích):
+- TCA: time-contrast analysis: đây là cách lập luận và phát triển ý tưởng dựa trên so sánh sự việc đó trong 2 mốc thời gian là quá khứ và hiện tại, qua đó phát hiện được nguyên nhân dẫn đến sự violent thay đổi lớn của sự việc, giúp cho lập luận trở nên sắc sảo hơn và cả đoạn phân tính có tính logic cao hơn.
+- CTA: Characteristic-trait association: Đây là cách lập luận phân tích các đặc điểm của 1 sự vật, sự việc này có ảnh hưởng gì và tác động như thế nào đến 1 đối tượng để đối tượng đó phải thực hiện hoặc hành động đang được phân tích.
+- CBA: Context-based argument: Đây là cách lập luận mà trước khi đi vào phân tích tình huống, người viết sẽ đề cập đến bối cảnh dẫn đến hành động, xu hướng được phân tích để giải thích chặt chẽ tại sao sự việc đó lại xảy ra.
+- CBAR: Context-based argument and rebuttal: Cũng như CBA nhưng có 1 phần nhỏ phản đề nhằm đa dạng hóa góc nhìn của người đọc và tăng sự thuyết phục cho ý kiến của người viết trước 1 sự vật sự việc. Đảm bảo phần phản biện vẫn có nhưng không được quá nổi bật và phản pháo hoàn toàn ý thuyết phục của người viết.
+
+QUY TẮC CHỌN LỰA: Bạn phải phân tích đề bài và ý tưởng của người viết để chọn ra 1 phép lập luận (TCA, CTA, CBA, hoặc CBAR) phù hợp và tối ưu nhất với tư duy triển khai ý của họ thay vì ép buộc rập khuôn.`;
+
+        let userPrompt = "";
+        if (action === 'suggest_path') {
+            userPrompt = `ĐỀ BÀI: "${topic}"\nThể loại: ${type}\n\nYÊU CẦU ĐẦU RA:\n1. Phân tích đề bài theo mô hình K.I.P.O để định hình cấu trúc sơ bộ.\n2. Gợi ý lộ trình phát triển ý tưởng liền mạch theo từng giai đoạn logic dựa trên phương pháp lập luận phù hợp nhất (Chọn 1 trong các phương pháp TCA, CTA, CBA, CBAR).\n* QUY ĐỊNH BẮT BUỘC Ở PHẦN VÍ DỤ: Khi đưa ra các ý tưởng phát triển ý, bên cạnh phần diễn giải chi tiết bằng tiếng Việt, bạn PHẢI cung cấp thêm các câu ví dụ bằng tiếng Anh (English examples) để biểu đạt trực quan cách viết và cấu trúc hóa ý chính của ý tưởng đó.\n3. Gợi ý kho từ vựng bổ trợ, bắt buộc chia thành 2 mục rõ ràng:\n- Topic-related vocabulary: Mục này KHÔNG ĐƯỢC lấy từ vựng chung chung của chủ đề lớn, mà BẮT BUỘC phải tập trung cung cấp các từ/cụm từ liên quan và phục vụ trực tiếp cho chính các ý tưởng vừa được khơi gợi ở mục 2.\n- General vocabulary: Từ vựng học thuật chung dùng cho liên kết mạch lạc.`;
+        } else {
+            userPrompt = `ĐỀ BÀI: "${topic}"\nThể loại: ${type}\nDÀN Ý CỦA NGƯỜI VIẾT: "${userIdeas}"\n\nYÊU CẦU ĐẦU RA:\n1. Phân tích và chấm điểm độ logic, mạch lạc của dàn ý hiện tại. Đánh giá xem dàn ý có bị rời rạc hay nhảy cóc lập luận không.\n2. Lựa chọn cấu trúc đánh giá phù hợp nhất (TBER, PEEL hoặc What-How-So-Like) dựa trên ý tưởng hiện có của người viết để đối chiếu.\n3. Đưa ra giải pháp tinh chỉnh trực tiếp lên dàn ý dựa vào 4 phép lập luận cốt lõi (TCA, CTA, CBA, CBAR). Khi gợi ý các mắt xích bổ sung, ngoài phần giải thích bằng tiếng Việt, hãy ĐÍNH KÈM các câu ví dụ mẫu bằng tiếng Anh để minh họa cho ý tưởng điều chỉnh.\n4. Gợi ý từ vựng hữu ích bám sát trực tiếp vào các ý tưởng trong bài làm (Chia rõ: Topic-related vocabulary - bám sát chuỗi lập luận của dàn ý, và General vocabulary).\n5. Tuyệt đối không viết bài mẫu.`;
+        }
+
+        try {
+            const ai = new GoogleGenAI({ apiKey: apiKey });
+            const response = await ai.models.generateContent({
+                model: 'gemini-2.5-flash',
+                contents: systemCore + "\n\n" + userPrompt,
+            });
+
+            const rawResult = response.text;
+            const finalCleanText = sanitizeMarkdown(rawResult);
+
+            targetZone.innerHTML = finalCleanText;
+
+            const currentSess = sessions.find(s => s.id === currentSessionId);
+            const oldSuggest = currentSess ? currentSess.suggestResult : null;
+            const oldEvaluate = currentSess ? currentSess.evaluateResult : null;
+
+            if (action === 'suggest_path') {
+                saveSession(topic, userIdeas, rawResult, oldEvaluate);
+            } else {
+                saveSession(topic, userIdeas, oldSuggest, rawResult);
+            }
+
+        } catch (error) {
+            targetZone.innerHTML = `<span style="color: #dc2626;">Lỗi kết nối máy chủ Gemini AI: ${error.message}. Vui lòng kiểm tra lại tính chính xác của API Key hoặc kết nối mạng!</span>`;
+        } finally {
+            targetBtn.disabled = false;
+        }
+    }
+
+    window.executeAIProcess = executeAIProcess;
+</script>
+
+</body>
+</html>
